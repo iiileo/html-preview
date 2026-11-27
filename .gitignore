@@ -1,0 +1,8 @@
+.env
+data/
+*.exe
+/html-preview
+.DS_Store
+*.log
+.idea/
+.vscode/

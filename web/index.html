@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>控制台 · html-preview</title>
+  <meta name="description" content="AI 生成的 HTML 文档中心：按项目管理，统一预览。">
+  <link rel="icon" href="/static/favicon.svg?v={{assetVersion}}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css?v={{assetVersion}}">
+</head>
+<body class="page-index">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.5 7.7 12 12l7.5-4.3M12 12v9" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-name">html-preview</span>
+        <span class="brand-badge">Console</span>
+      </a>
+      <div class="topbar-right">
+        <nav class="topnav" aria-label="主导航">
+          <a class="is-active" href="/">项目</a>
+          <a href="/skill">Skill</a>
+          <a href="/api">API</a>
+        </nav>
+        <div class="account">
+          {{if consoleAuth}}
+            {{if .User}}
+            <span class="account-user" title="已登录">{{.User}}</span>
+            <form class="logout-form" method="post" action="/logout">
+              <button class="btn btn-sm" type="submit">退出</button>
+            </form>
+            {{else}}
+            <a class="btn btn-sm" href="/login">登录</a>
+            {{end}}
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">AI DOCUMENT HUB</p>
+        <h1>所有项目，所有文档<br><span>一个控制台看清。</span></h1>
+        <p class="lede">AI 生成的 HTML 报告、方案、原型按项目归档，自动出现在这里。一个项目可以包含多个页面，彼此跳转、随时预览。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/skill">安装 Skill <span class="btn-arrow">→</span></a>
+          <a class="btn" href="/api" target="_blank" rel="noopener">查看 API</a>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-card">
+          <span class="stat-label">项目</span>
+          <strong class="stat-value">{{.ProjectCount}}</strong>
+          <span class="stat-note">projects</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">HTML 文档</span>
+          <strong class="stat-value">{{.FileCount}}</strong>
+          <span class="stat-note">pages</span>
+        </div>
+        <div class="stat-card stat-wide">
+          <span class="stat-label">最近更新</span>
+          <strong class="stat-value stat-value-sm">{{.UpdatedLabel}}</strong>
+          <span class="stat-note">按项目自动归档</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="list-section">
+      <div class="toolbar">
+        <div class="toolbar-title">
+          <h2>项目</h2>
+          <p>{{.ProjectCount}} 个项目 · {{.FileCount}} 个 HTML 文档</p>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn btn-sm" data-refresh title="刷新项目列表">刷新</button>
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <input type="search" placeholder="搜索项目或文档…" autocomplete="off" data-filter-projects>
+          </label>
+        </div>
+      </div>
+
+      {{if .Projects}}
+      <div class="project-grid" id="projectGrid">
+        {{range .Projects}}
+        <article class="project-card tone-{{.Tone}}" data-search="{{.Slug}} {{.Name}}{{range .Files}} {{.Name}} {{.Title}}{{end}}">
+          <div class="project-card-head">
+            <div class="project-avatar">{{.Initial}}</div>
+            <div class="project-title">
+              <h3><a href="/v/{{.Slug}}">{{.Name}}</a></h3>
+              <span class="project-slug">/{{.Slug}}</span>
+            </div>
+            <a class="icon-link" href="/v/{{.Slug}}" aria-label="打开 {{.Name}}">↗</a>
+          </div>
+          <div class="project-meta">
+            <span class="meta-pill">{{.FileCount}} 个文件</span>
+            <span>更新于 {{.UpdatedLabel}}</span>
+          </div>
+          <div class="file-chips">
+            {{if eq .FileCount 0}}
+            <span class="muted">还没有文件</span>
+            {{else}}
+              {{range $i, $f := .Files}}
+                {{if lt $i 5}}
+                <a class="file-chip" href="{{$f.Path}}?bare=1" target="_blank" rel="noopener" title="{{$f.Title}}">
+                  <span class="file-dot"></span>{{$f.Title}}
+                </a>
+                {{end}}
+              {{end}}
+              {{if .More}}<span class="file-chip file-chip-more">+{{.More}}</span>{{end}}
+            {{end}}
+          </div>
+          <div class="project-card-foot">
+            <a href="/v/{{.Slug}}">打开项目 <span>→</span></a>
+            {{if .Files}}<a class="subtle-link" href="{{(index .Files 0).Path}}?bare=1" target="_blank" rel="noopener">预览最新</a>{{end}}
+          </div>
+        </article>
+        {{end}}
+      </div>
+      <div class="empty-search" id="emptySearch" hidden>没有匹配的项目</div>
+      {{else}}
+      <div class="empty-state">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6v-17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5v4h4M9 12h6M9 15.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h2>还没有任何项目</h2>
+        <p>先安装 Skill，之后把下面这段话发给 AI，项目会自动创建：</p>
+        <pre class="code" id="firstUpload">帮我把这份文档发布到 html-preview 控制台：
+服务地址：{{.BaseURL}}
+项目：my-project
+
+请生成自包含的 HTML 并上传，最后返回项目链接和预览链接。</pre>
+        <div class="empty-actions">
+          <a class="btn btn-primary" href="/skill">安装 Skill</a>
+          <button class="btn" data-copy-target="#firstUpload">复制 AI 提示</button>
+        </div>
+      </div>
+      {{end}}
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>html-preview · AI 文档中心</span>
+    <span class="footer-links"><a href="/skill">Skill</a><a href="/api" target="_blank" rel="noopener">API</a><a href="/health" target="_blank" rel="noopener">Health</a></span>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v={{assetVersion}}"></script>
+</body>
+</html>

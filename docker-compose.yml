@@ -1,0 +1,25 @@
+services:
+  html-preview:
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      API_KEY: ${API_KEY:?API_KEY is required}
+      CONSOLE_USERNAME: ${CONSOLE_USERNAME:-}
+      CONSOLE_PASSWORD: ${CONSOLE_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      BASE_URL: ${BASE_URL:-http://localhost:8080}
+      PORT: "8080"
+      STORAGE_DIR: /app/data
+    volumes:
+      - html_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  html_data:

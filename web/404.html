@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>未找到 · html-preview</title>
+  <link rel="icon" href="/static/favicon.svg?v={{assetVersion}}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css?v={{assetVersion}}">
+</head>
+<body class="page-404">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.5 7.7 12 12l7.5-4.3M12 12v9" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-name">html-preview</span>
+      </a>
+      <div class="topbar-right">
+        <nav class="topnav" aria-label="主导航">
+          <a href="/">项目</a>
+          <a href="/skill">Skill</a>
+          <a href="/api">API</a>
+        </nav>
+        <div class="account">
+          {{if consoleAuth}}
+            {{if .User}}
+            <span class="account-user" title="已登录">{{.User}}</span>
+            <form class="logout-form" method="post" action="/logout">
+              <button class="btn btn-sm" type="submit">退出</button>
+            </form>
+            {{else}}
+            <a class="btn btn-sm" href="/login">登录</a>
+            {{end}}
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </header>
+  <main class="notfound">
+    <p class="eyebrow">404 NOT FOUND</p>
+    <h1>这里没有文档。</h1>
+    <p>项目或文件不存在，可能已经被删除。回到控制台看看其他项目。</p>
+    <a class="btn btn-primary" href="/">返回控制台</a>
+  </main>
+</body>
+</html>

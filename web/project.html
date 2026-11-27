@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Project.Name}} · html-preview</title>
+  <link rel="icon" href="/static/favicon.svg?v={{assetVersion}}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css?v={{assetVersion}}">
+</head>
+<body class="page-project">
+  {{$project := .Project}}
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.5 7.7 12 12l7.5-4.3M12 12v9" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-name">html-preview</span>
+      </a>
+      <nav class="crumbs" aria-label="面包屑">
+        <a href="/">项目</a>
+        <span class="crumb-sep">/</span>
+        <strong>{{$project.Name}}</strong>
+        <span class="crumb-slug">/{{$project.Slug}}</span>
+      </nav>
+      <div class="topbar-actions">
+        {{if .User}}<span class="account-user" title="已登录">{{.User}}</span>{{end}}
+        <button class="btn btn-sm" data-refresh title="刷新项目与文件列表">刷新</button>
+        <button class="btn btn-sm" data-copy-value="{{$project.URL}}">复制项目链接</button>
+        <button class="btn btn-sm btn-danger-ghost" data-delete-project="{{$project.Slug}}">删除项目</button>
+        {{if .User}}
+        <form class="logout-form" method="post" action="/logout">
+          <button class="btn btn-sm" type="submit">退出</button>
+        </form>
+        {{end}}
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="project-avatar project-avatar-sm tone-{{$project.Tone}}">{{$project.Initial}}</div>
+        <div class="sidebar-title">
+          <h1>{{$project.Name}}</h1>
+          <p>{{$project.FileCount}} 个文件 · {{$project.UpdatedLabel}}</p>
+        </div>
+      </div>
+
+      {{if $project.Files}}
+      <label class="sidebar-search">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <input type="search" placeholder="筛选文件…" autocomplete="off" data-filter-files>
+      </label>
+      {{end}}
+
+      <nav class="file-list" aria-label="项目文件">
+        {{range $project.Files}}
+        <a class="file-item{{if and $.Selected (eq .Name $.Selected.Name)}} is-active{{end}}"
+           href="{{.Path}}?embed=1"
+           data-preview-file
+           data-name="{{.Name}}"
+           data-title="{{.Title}}"
+           data-url="{{.URL}}"
+           data-path="{{.Path}}"
+           data-page-url="/v/{{$project.Slug}}?file={{.Name}}">
+          <span class="file-item-icon">&lt;/&gt;</span>
+          <span class="file-item-body">
+            <span class="file-item-title">{{.Title}}</span>
+            <span class="file-item-meta">{{.Name}}.html · {{.UpdatedLabel}}</span>
+          </span>
+        </a>
+        {{end}}
+        {{if eq $project.FileCount 0}}
+        <div class="sidebar-empty">
+          <p>还没有 HTML 文件</p>
+          <span>上传后会自动出现在这里</span>
+        </div>
+        {{end}}
+      </nav>
+
+      <div class="sidebar-foot">
+        <a href="/skill">用 Skill 让 AI 自动发布 <span>→</span></a>
+      </div>
+    </aside>
+
+    <main class="preview">
+      {{with .Selected}}
+      <div class="preview-bar">
+        <div class="preview-title">
+          <strong id="previewTitle">{{.Title}}</strong>
+          <span id="previewFile">/p/{{$project.Slug}}/{{.Name}}</span>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-sm" data-copy-preview data-copy-value="{{.URL}}">复制链接</button>
+          <button class="btn btn-sm" data-refresh-preview>刷新</button>
+          <a class="btn btn-sm" id="openPreview" href="{{.Path}}?bare=1" target="_blank" rel="noopener">新窗口 ↗</a>
+          <button class="btn btn-sm btn-danger-ghost" id="deleteFileBtn" data-delete-file data-project="{{$project.Slug}}" data-file="{{.Name}}">删除</button>
+        </div>
+      </div>
+      <iframe class="preview-frame" id="previewFrame" src="{{.Path}}?embed=1" title="{{.Title}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-top-navigation-by-user-activation"></iframe>
+      {{else}}
+      <div class="preview-bar">
+        <div class="preview-title"><strong>暂无文件</strong><span>{{$project.Slug}}</span></div>
+      </div>
+      <div class="preview-empty">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6v-17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5v4h4M9 12h6M9 15.5h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h2>这个项目还没有文档</h2>
+        <p>把下面这段话发给已安装 Skill 的 AI，让 AI 生成并发布到这个项目：</p>
+        <pre class="code" id="uploadPrompt">{{.Prompt}}</pre>
+        <button class="btn" data-copy-target="#uploadPrompt">复制 AI 提示</button>
+      </div>
+      {{end}}
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v={{assetVersion}}"></script>
+</body>
+</html>

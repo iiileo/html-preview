@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skill · html-preview</title>
+  <meta name="description" content="安装 html-preview Skill，让 AI 自动发布 HTML 文档到控制台。">
+  <link rel="icon" href="/static/favicon.svg?v={{assetVersion}}" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css?v={{assetVersion}}">
+</head>
+<body class="page-skill">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4.5 7.7 12 12l7.5-4.3M12 12v9" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-name">html-preview</span>
+        <span class="brand-badge">Skill</span>
+      </a>
+      <div class="topbar-right">
+        <nav class="topnav" aria-label="主导航">
+          <a href="/">项目</a>
+          <a class="is-active" href="/skill">Skill</a>
+          <a href="/api">API</a>
+        </nav>
+        <div class="account">
+          {{if consoleAuth}}
+            {{if .User}}
+            <span class="account-user" title="已登录">{{.User}}</span>
+            <form class="logout-form" method="post" action="/logout">
+              <button class="btn btn-sm" type="submit">退出</button>
+            </form>
+            {{else}}
+            <a class="btn btn-sm" href="/login">登录</a>
+            {{end}}
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container container-narrow">
+    <section class="page-header">
+      <p class="eyebrow">AGENT SKILL</p>
+      <h1>让 AI 自动把文档<br><span>放进控制台。</span></h1>
+      <p class="lede">安装一次 Skill，AI 在生成 HTML 报告、方案、分析、原型时，会自动按项目发布到这里，并返回可访问的预览链接。</p>
+      <div class="header-actions">
+        <button class="btn btn-primary" data-copy-target="#installPrompt">复制安装提示</button>
+        <a class="btn" href="/skill.md" target="_blank" rel="noopener">查看 SKILL.md ↗</a>
+      </div>
+    </section>
+
+    <section class="ai-install-card">
+      <div class="ai-install-main">
+        <span class="ai-pill">直接发给 AI</span>
+        <h2>复制下面这段话，让 AI 自己安装</h2>
+        <p>不需要手动执行命令。把提示粘贴到支持 Skill 的 Agent 对话里即可。</p>
+        <div class="ai-prompt-box">
+          <pre id="installPrompt">帮我安装 html-preview Skill，地址是：{{.BaseURL}}/skill.md
+
+请下载并安装到你的全局 skills 目录（目录名 html-preview）。安装完成后阅读 SKILL.md，并告诉我如何把 HTML 文档发布到 {{.BaseURL}}。</pre>
+          <button class="ai-copy-btn" data-copy-target="#installPrompt">复制提示</button>
+        </div>
+      </div>
+      <div class="ai-install-side">
+        <span class="ai-side-title">安装后 AI 会</span>
+        <ul>
+          <li>自动判断项目名和文件名</li>
+          <li>生成自包含 HTML 并上传</li>
+          <li>返回项目链接和预览链接</li>
+          <li>支持一个项目多个页面互链</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="steps">
+      <article class="step-card">
+        <span class="step-num">01</span>
+        <h2>手动安装（可选）</h2>
+        <p>如果不想让 AI 自己安装，也可以复制对应客户端的命令执行。</p>
+
+        <details class="manual-install">
+          <summary>展开手动安装命令</summary>
+          <div class="code-block">
+            <div class="code-head">
+              <span>OpenCode</span>
+              <button class="copy-mini" data-copy-target="#installOpenCode">复制</button>
+            </div>
+            <pre id="installOpenCode">mkdir -p ~/.config/opencode/skills/html-preview
+curl -fsSL {{.BaseURL}}/skill.md -o ~/.config/opencode/skills/html-preview/SKILL.md</pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span>Claude Code</span>
+              <button class="copy-mini" data-copy-target="#installClaude">复制</button>
+            </div>
+            <pre id="installClaude">mkdir -p ~/.claude/skills/html-preview
+curl -fsSL {{.BaseURL}}/skill.md -o ~/.claude/skills/html-preview/SKILL.md</pre>
+          </div>
+        </details>
+
+        <p class="hint">其他客户端：把下方 SKILL.md 保存到该客户端的 skills 目录即可。</p>
+      </article>
+
+      <article class="step-card">
+        <span class="step-num">02</span>
+        <h2>配置访问地址</h2>
+        <p>Skill 通过环境变量连接本服务。API Key 与服务端 <code>API_KEY</code> 一致。</p>
+
+        <div class="code-block">
+          <div class="code-head">
+            <span>Shell</span>
+            <button class="copy-mini" data-copy-target="#envSetup">复制</button>
+          </div>
+          <pre id="envSetup">export HTML_PREVIEW_URL={{.BaseURL}}
+export HTML_PREVIEW_API_KEY=&lt;你的 API Key&gt;</pre>
+        </div>
+
+        <p class="hint">也可以把这两个变量写进项目的 <code>.env</code>，AI 会自动读取。</p>
+      </article>
+
+      <article class="step-card">
+        <span class="step-num">03</span>
+        <h2>正常对话即可</h2>
+        <p>安装后只需要自然地提出需求。也可以直接复制下面的提示发给 AI：</p>
+
+        <div class="prompt-sample">
+          <div class="prompt-sample-head">
+            <span class="prompt-label">发布文档时，直接发给 AI</span>
+            <button class="copy-mini copy-mini-light" data-copy-target="#publishPrompt">复制</button>
+          </div>
+          <pre id="publishPrompt" class="prompt-pre">帮我把这份文档发布到 html-preview 控制台：
+服务地址：{{.BaseURL}}
+项目：market-research
+
+请生成自包含的 HTML 并上传，最后返回项目控制台链接和文件预览链接。
+API Key 从环境变量 HTML_PREVIEW_API_KEY 或当前项目 .env 的 API_KEY 读取。</pre>
+        </div>
+
+        <p class="hint">AI 会返回类似 <code>{{.BaseURL}}/v/market-research</code> 的项目链接和文件预览链接。</p>
+      </article>
+    </section>
+
+    <section class="quick-api">
+      <div class="section-head">
+        <div>
+          <h2>AI 实际调用的接口</h2>
+          <p>所有写操作都需要 <code>X-API-Key</code> 请求头。</p>
+        </div>
+      </div>
+      <div class="api-table">
+        <div class="api-row api-head"><span>方法</span><span>路径</span><span>说明</span></div>
+        <div class="api-row"><code>POST</code><code>/api/upload?project={项目}&amp;name={文件}</code><span>上传 / 覆盖 HTML，项目不存在时自动创建</span></div>
+        <div class="api-row"><code>POST</code><code>/api/projects/{项目}/files?name={文件}</code><span>同上，项目写在路径里</span></div>
+        <div class="api-row"><code>POST</code><code>/api/projects</code><span>创建项目，JSON：<code>{"name":"..."}</code></span></div>
+        <div class="api-row"><code>GET</code><code>/api/projects</code><span>列出所有项目与文件</span></div>
+        <div class="api-row"><code>GET</code><code>/p/{项目}/{文件}</code><span>预览 HTML，<code>?bare=1</code> 隐藏文件导航</span></div>
+      </div>
+    </section>
+
+    <section class="skill-source-section">
+      <div class="section-head">
+        <div>
+          <h2>完整的 SKILL.md</h2>
+          <p>下面就是 AI 读取的内容。点击复制后可直接粘贴到任意 Agent。</p>
+        </div>
+        <button class="btn" data-copy-target="#skillSource">一键复制</button>
+      </div>
+      <pre class="skill-source" id="skillSource">{{.Skill}}</pre>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>html-preview · AI 文档中心</span>
+    <span class="footer-links"><a href="/">项目</a><a href="/api" target="_blank" rel="noopener">API</a><a href="/health" target="_blank" rel="noopener">Health</a></span>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v={{assetVersion}}"></script>
+</body>
+</html>
