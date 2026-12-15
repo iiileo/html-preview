@@ -10,13 +10,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	version       = "2.1.0"
+	version       = "2.2.0"
 	maxUploadSize = 10 << 20 // 10 MiB
 )
 
@@ -34,6 +35,7 @@ type config struct {
 	ConsoleUser   string
 	ConsolePass   string
 	SessionSecret string
+	SignedURLTTL  time.Duration
 }
 
 type server struct {
@@ -83,6 +85,7 @@ func loadConfig() config {
 		ConsoleUser:   strings.TrimSpace(os.Getenv("CONSOLE_USERNAME")),
 		ConsolePass:   os.Getenv("CONSOLE_PASSWORD"),
 		SessionSecret: os.Getenv("SESSION_SECRET"),
+		SignedURLTTL:  parseDurationEnv("SIGNED_URL_TTL", defaultSignedURLTTL),
 	}
 	if cfg.APIKey == "" {
 		log.Fatal("API_KEY is required")
@@ -101,6 +104,21 @@ func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
 	}
+	return fallback
+}
+
+func parseDurationEnv(key string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+		return d
+	}
+	if seconds, err := strconv.Atoi(raw); err == nil && seconds > 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	log.Printf("invalid %s=%q; using default %s", key, raw, fallback)
 	return fallback
 }
 
@@ -155,6 +173,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/projects", s.requireAPIOrSession(s.handleListProjects))
 	mux.HandleFunc("POST /api/projects", s.requireAPIOrSession(s.handleCreateProject))
 	mux.HandleFunc("GET /api/projects/{project}", s.requireAPIOrSession(s.handleGetProject))
+	mux.HandleFunc("PATCH /api/projects/{project}", s.requireAPIOrSession(s.handleUpdateProject))
 	mux.HandleFunc("DELETE /api/projects/{project}", s.requireAPIOrSession(s.handleDeleteProject))
 	mux.HandleFunc("POST /api/projects/{project}/files", s.requireAPIOrSession(s.handleProjectUpload))
 	mux.HandleFunc("DELETE /api/projects/{project}/files/{file}", s.requireAPIOrSession(s.handleDeleteFile))

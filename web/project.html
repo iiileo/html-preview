@@ -27,6 +27,7 @@
         {{if .User}}<span class="account-user" title="已登录">{{.User}}</span>{{end}}
         <button class="btn btn-sm" data-refresh title="刷新项目与文件列表">刷新</button>
         <button class="btn btn-sm" data-copy-value="{{$project.URL}}">复制项目链接</button>
+        <button class="btn btn-sm" data-toggle-private="{{$project.Slug}}" data-private="{{if $project.Private}}true{{else}}false{{end}}" title="{{if $project.Private}}取消后项目内所有文件将可通过链接公开访问{{else}}设为私有后仅控制台登录或带签名的链接可访问{{end}}">{{if $project.Private}}设为公开{{else}}设为私有{{end}}</button>
         <button class="btn btn-sm btn-danger-ghost" data-delete-project="{{$project.Slug}}">删除项目</button>
         {{if .User}}
         <form class="logout-form" method="post" action="/logout">
@@ -43,7 +44,7 @@
         <div class="project-avatar project-avatar-sm tone-{{$project.Tone}}">{{$project.Initial}}</div>
         <div class="sidebar-title">
           <h1>{{$project.Name}}</h1>
-          <p>{{$project.FileCount}} 个文件 · {{$project.UpdatedLabel}}</p>
+          <p>{{if $project.Private}}<span class="meta-pill meta-pill-private">私有</span> {{end}}{{$project.FileCount}} 个文件 · {{$project.UpdatedLabel}}</p>
         </div>
       </div>
 
@@ -57,12 +58,13 @@
       <nav class="file-list" aria-label="项目文件">
         {{range $project.Files}}
         <a class="file-item{{if and $.Selected (eq .Name $.Selected.Name)}} is-active{{end}}"
-           href="{{.Path}}?embed=1"
+           href="{{.EmbedPath}}"
            data-preview-file
            data-name="{{.Name}}"
            data-title="{{.Title}}"
            data-url="{{.URL}}"
            data-path="{{.Path}}"
+           data-bare-url="{{.BarePath}}"
            data-page-url="/v/{{$project.Slug}}?file={{.Name}}">
           <span class="file-item-icon">&lt;/&gt;</span>
           <span class="file-item-body">
@@ -94,14 +96,15 @@
         <div class="preview-actions">
           <button class="btn btn-sm" data-copy-preview data-copy-value="{{.URL}}">复制链接</button>
           <button class="btn btn-sm" data-refresh-preview>刷新</button>
-          <a class="btn btn-sm" id="openPreview" href="{{.Path}}?bare=1" target="_blank" rel="noopener">新窗口 ↗</a>
+          <a class="btn btn-sm" id="openPreview" href="{{.BarePath}}" target="_blank" rel="noopener">新窗口 ↗</a>
           <button class="btn btn-sm btn-danger-ghost" id="deleteFileBtn" data-delete-file data-project="{{$project.Slug}}" data-file="{{.Name}}">删除</button>
         </div>
       </div>
-      <iframe class="preview-frame" id="previewFrame" src="{{.Path}}?embed=1" title="{{.Title}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-top-navigation-by-user-activation"></iframe>
+      <iframe class="preview-frame" id="previewFrame" src="{{.EmbedPath}}" title="{{.Title}}" sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-top-navigation-by-user-activation"></iframe>
       {{else}}
       <div class="preview-bar">
         <div class="preview-title"><strong>暂无文件</strong><span>{{$project.Slug}}</span></div>
+        {{if $project.Private}}<div class="preview-actions"><span class="meta-pill meta-pill-private">私有项目</span></div>{{end}}
       </div>
       <div class="preview-empty">
         <div class="empty-icon">

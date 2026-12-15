@@ -71,6 +71,7 @@
         <a href="#publish">发布 / 更新</a>
         <a href="#projects">项目</a>
         <a href="#read">查看</a>
+        <a href="#privacy">私有项目</a>
         <a href="#delete">删除</a>
         <a href="#preview">预览</a>
         <a href="#errors">错误码</a>
@@ -99,7 +100,7 @@
               <pre class="mini-code">?api_key=&lt;你的 API Key&gt;</pre>
             </div>
           </div>
-          <p class="api-note">API Key 与服务端环境变量 <code>API_KEY</code> 一致；控制台账号密码是另一套凭据（<code>CONSOLE_USERNAME</code> / <code>CONSOLE_PASSWORD</code>）。</p>
+          <p class="api-note">API Key 与服务端环境变量 <code>API_KEY</code> 一致；控制台账号密码是另一套凭据（<code>CONSOLE_USERNAME</code> / <code>CONSOLE_PASSWORD</code>）。私有项目的预览链接不会接受 API Key，只接受控制台登录态或带签名的 URL。</p>
         </section>
 
         <section class="api-section" id="publish">
@@ -114,11 +115,11 @@
           <article class="endpoint">
             <header class="endpoint-head">
               <span class="method method-post">POST</span>
-              <code class="endpoint-path">/api/upload?project={project}&amp;name={name}</code>
+              <code class="endpoint-path">/api/upload?project={project}&amp;name={name}[&amp;private=1]</code>
               <span class="endpoint-tag">raw HTML</span>
             </header>
             <div class="endpoint-body">
-              <p><code>project</code> 必填，<code>name</code> 可选（默认 <code>index</code>）。项目 slug 和文件名使用小写英文、数字、<code>-</code>、<code>_</code>、<code>.</code>。</p>
+              <p><code>project</code> 必填，<code>name</code> 可选（默认 <code>index</code>）。项目 slug 和文件名使用小写英文、数字、<code>-</code>、<code>_</code>、<code>.</code>。追加 <code>private=1</code>（或 <code>visibility=private</code>）会创建私有项目，或把已有项目切换为私有；传 <code>private=0</code> 则切换为公开。</p>
               <div class="code-block">
                 <div class="code-head">
                   <span>CURL</span>
@@ -138,6 +139,7 @@
   "created": true,
   "project": "market-research",
   "projectName": "2026 竞品分析",
+  "private": false,
   "name": "index",
   "title": "2026 竞品分析",
   "path": "/p/market-research/index",
@@ -155,7 +157,7 @@
               <span class="endpoint-tag">raw HTML</span>
             </header>
             <div class="endpoint-body">
-              <p>等价写法，把项目放在路径里。也可以在这个路径下追加 <code>?title=</code> 覆盖控制台显示标题。</p>
+              <p>等价写法，把项目放在路径里。也可以在这个路径下追加 <code>?title=</code> 覆盖控制台显示标题，或追加 <code>?private=1</code> / <code>?private=0</code> 控制项目私有/公开。</p>
             </div>
           </article>
         </section>
@@ -184,9 +186,62 @@
                 <pre id="projectCurl">curl -sS -X POST '{{.BaseURL}}/api/projects' \
   -H 'X-API-Key: $HTML_PREVIEW_API_KEY' \
   -H 'Content-Type: application/json' \
-  -d '{"name":"竞品分析","slug":"market-research"}'</pre>
+  -d '{"name":"竞品分析","slug":"market-research","private":true}'</pre>
               </div>
-              <p><code>slug</code> 可省略，会自动从 <code>name</code> 生成；已存在时复用项目，传入新的 <code>name</code> 可更新显示名。</p>
+              <p><code>slug</code> 可省略，会自动从 <code>name</code> 生成；已存在时复用项目，传入新的 <code>name</code> 可更新显示名。<code>private</code> 省略时保持现有可见性（新项目默认公开）；也支持 <code>"visibility":"private"</code> 或 <code>"public"</code>。</p>
+            </div>
+          </article>
+
+          <article class="endpoint">
+            <header class="endpoint-head">
+              <span class="method method-patch">PATCH</span>
+              <code class="endpoint-path">/api/projects/{project}</code>
+              <span class="endpoint-tag">JSON</span>
+            </header>
+            <div class="endpoint-body">
+              <p>切换项目可见性使用 <code>PATCH /api/projects/{project}</code>：</p>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>切换为私有 / 公开</span>
+                  <button class="copy-mini" data-copy-target="#patchProjectCurl">复制</button>
+                </div>
+                <pre id="patchProjectCurl">curl -sS -X PATCH '{{.BaseURL}}/api/projects/market-research' \
+  -H 'X-API-Key: $HTML_PREVIEW_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{"private":true}'</pre>
+              </div>
+              <p>响应返回更新后的项目 JSON，其中私有项目的文件 <code>url</code> 已经带上签名参数。</p>
+            </div>
+          </article>
+        </section>
+
+        <section class="api-section" id="privacy">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">PRIVATE PROJECTS</p>
+              <h2>私有项目与签名链接</h2>
+              <p>公开项目的预览链接所有人都能打开；私有项目的预览链接只有控制台登录态或有效签名才能访问，其他请求返回 <code>404</code>。</p>
+            </div>
+          </div>
+          <article class="endpoint">
+            <header class="endpoint-head">
+              <span class="method method-get">GET</span>
+              <code class="endpoint-path">/p/{project}/{file}?exp={unix}&amp;sig={signature}</code>
+              <span class="endpoint-tag">signed</span>
+            </header>
+            <div class="endpoint-body">
+              <p>签名绑定项目、文件名和过期时间（HMAC-SHA256）。默认有效期 {{.SignedURLTTL}}，可通过服务端环境变量 <code>SIGNED_URL_TTL</code> 调整。API 列表/详情/上传响应里私有文件的 <code>url</code> 会自动生成签名链接，控制台项目页的「复制链接」也会复制签名链接。</p>
+              <div class="code-block">
+                <div class="code-head">
+                  <span>PRIVATE UPLOAD</span>
+                  <button class="copy-mini" data-copy-target="#privateCurl">复制</button>
+                </div>
+                <pre id="privateCurl">curl -sS -X POST '{{.BaseURL}}/api/upload?project=internal-report&amp;name=index&amp;private=1' \
+  -H 'X-API-Key: $HTML_PREVIEW_API_KEY' \
+  -H 'Content-Type: text/html; charset=utf-8' \
+  --data-binary @index.html</pre>
+              </div>
+              <p>下载的 HTML 中，项目内导航链接也会自动带签名；自己写在 HTML 里的 <code>/p/...</code> 互链如果要在无登录态下打开，需要改用签名链接或依赖控制台登录。</p>
             </div>
           </article>
         </section>
@@ -274,7 +329,7 @@
             <div>
               <p class="eyebrow">PREVIEW</p>
               <h2>预览地址</h2>
-              <p>预览接口公开，适合直接分享给用户。AI 返回的链接就是这一层。</p>
+              <p>公开项目的预览链接可直接分享；私有项目需要控制台登录态或带签名的 URL。AI 返回的链接就是这一层。</p>
             </div>
           </div>
 
@@ -285,7 +340,7 @@
               <span class="endpoint-tag">HTML</span>
             </header>
             <div class="endpoint-body">
-              <p>直接返回上传的 HTML。追加 <code>?bare=1</code> 隐藏右下角项目导航，<code>?embed=1</code> 供控制台 iframe 使用。</p>
+              <p>直接返回上传的 HTML。追加 <code>?bare=1</code> 隐藏右下角项目导航，<code>?embed=1</code> 供控制台 iframe 使用。私有项目未授权的请求返回 <code>404</code>，不会透露项目是否存在。</p>
               <div class="preview-link-row">
                 <code>{{.BaseURL}}/p/market-research/index</code>
                 <button class="copy-mini copy-mini-light" data-copy-value="{{.BaseURL}}/p/market-research/index">复制</button>
@@ -306,7 +361,7 @@
             <div class="error-row"><code>401</code><span>缺少或错误的凭据</span><span>检查 <code>X-API-Key</code> 或控制台登录态</span></div>
             <div class="error-row"><code>400</code><span>slug / 文件名不合法或内容为空</span><span>使用小写英文、数字、<code>-</code>、<code>_</code></span></div>
             <div class="error-row"><code>413</code><span>文件超过 10 MiB</span><span>精简内容或拆成多页</span></div>
-            <div class="error-row"><code>404</code><span>项目或文件不存在</span><span>先调用 <code>/api/projects</code> 确认</span></div>
+            <div class="error-row"><code>404</code><span>项目或文件不存在，或私有项目未授权 / 签名过期</span><span>先调用 <code>/api/projects</code> 确认，或重新获取签名链接</span></div>
           </div>
         </section>
       </div>

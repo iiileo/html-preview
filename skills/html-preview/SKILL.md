@@ -59,6 +59,7 @@ test -n "$HTML_PREVIEW_API_KEY" || echo "缺少 HTML_PREVIEW_API_KEY"
 - 需要干净预览（不显示右下角文件导航）时，在链接后加 `?bare=1`。
 - 不要把 API Key、密码、内部密钥写进 HTML。
 - 单文件大小上限 10 MiB。
+- 私有需求：用户要求“私有 / 不要公开 / 内部”时，在上传或创建项目时加 `private=1`（或 JSON `"private": true`）。私有项目只能通过控制台登录态或带 `exp` + `sig` 的签名链接访问；API 返回的 `url` 已经是签名链接，直接交给用户即可。
 
 ### 3. 上传发布
 
@@ -66,6 +67,15 @@ test -n "$HTML_PREVIEW_API_KEY" || echo "缺少 HTML_PREVIEW_API_KEY"
 
 ```bash
 curl -sS -X POST "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/upload?project=market-research&name=index" \
+  -H "X-API-Key: ${HTML_PREVIEW_API_KEY:?缺少 API Key}" \
+  -H "Content-Type: text/html; charset=utf-8" \
+  --data-binary @index.html
+```
+
+创建私有项目只需加 `private=1`：
+
+```bash
+curl -sS -X POST "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/upload?project=internal-report&name=index&private=1" \
   -H "X-API-Key: ${HTML_PREVIEW_API_KEY:?缺少 API Key}" \
   -H "Content-Type: text/html; charset=utf-8" \
   --data-binary @index.html
@@ -87,6 +97,7 @@ curl -sS -X POST "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/projects/market-research
   "created": true,
   "project": "market-research",
   "projectName": "2026 竞品分析",
+  "private": false,
   "name": "index",
   "title": "2026 竞品分析",
   "path": "/p/market-research/index",
@@ -109,10 +120,16 @@ curl -sS -X POST "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/projects/market-research
 curl -sS -X POST "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/projects" \
   -H "X-API-Key: ${HTML_PREVIEW_API_KEY:?缺少 API Key}" \
   -H "Content-Type: application/json" \
-  -d '{"name":"竞品分析","slug":"market-research"}'
+  -d '{"name":"竞品分析","slug":"market-research","private":true}'
 ```
 
-`slug` 可省略，会自动从 `name` 生成。同名项目会复用。
+`slug` 可省略，会自动从 `name` 生成。同名项目会复用。需要私有项目时传 `"private": true`（已存在项目会同步切换为私有）；切换可见性用 `PATCH /api/projects/{project}`，请求体 `{"private":true}` 或 `{"private":false}`。
+
+### 私有项目与签名链接
+
+- 私有项目的预览链接必须登录控制台，或使用带 `?exp=<时间戳>&sig=<签名>` 的签名链接才能访问，否则返回 404。
+- API 返回私有项目的 `url` 时已经自动带上签名参数，签名绑定项目、文件名和过期时间，默认有效期由服务端 `SIGNED_URL_TTL` 控制（默认 7 天）。
+- 不要把私有项目的裸链接 `/p/<project>/<file>`（不带 `exp`/`sig`）当成可分享链接；直接返回 API 响应里的 `url`，或重新调用 `GET /api/projects/{project}` 获取新的签名链接。
 
 ### 查看已有项目和文件
 
@@ -121,7 +138,7 @@ curl -sS "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/projects" \
   -H "X-API-Key: ${HTML_PREVIEW_API_KEY:?缺少 API Key}"
 ```
 
-`/api/projects` 需要凭据；预览链接 `/p/...` 是公开的，可以直接分享给用户。
+`/api/projects` 需要凭据；公开项目的预览链接 `/p/...` 可以直接分享，私有项目请使用响应里带签名的 `url`。
 
 先查看再决定复用哪个项目，避免创建重复项目。
 
@@ -150,7 +167,8 @@ curl -sS -X DELETE "${HTML_PREVIEW_URL:-{{BASE_URL}}}/api/projects/market-resear
 | 状态 | 含义 | 处理 |
 |------|------|------|
 | 401 | API Key 错误或缺失 | 重新确认 `HTML_PREVIEW_API_KEY` / `.env` 的 `API_KEY` |
-| 400 | slug 或文件名不合法、内容为空 | 改成小写英文、数字、`-`、`_` |
+| 404 | 项目或文件不存在，或私有项目未授权 / 签名过期 | 检查项目名，或重新调用项目接口获取新的签名链接 |
+| 400 | slug 或文件名不合法、内容为空、private 参数非法 | 改成小写英文、数字、`-`、`_`，private 用 1/0 |
 | 413 | 文件超过 10 MiB | 精简资源或拆分为多个页面 |
 | 连接失败 | 服务未启动或地址错误 | 检查 `HTML_PREVIEW_URL`，本机可尝试 `http://localhost:8080` |
 

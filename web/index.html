@@ -98,6 +98,7 @@
             <a class="icon-link" href="/v/{{.Slug}}" aria-label="打开 {{.Name}}">↗</a>
           </div>
           <div class="project-meta">
+            {{if .Private}}<span class="meta-pill meta-pill-private" title="私有项目：仅控制台登录或带签名的链接可访问">私有</span>{{end}}
             <span class="meta-pill">{{.FileCount}} 个文件</span>
             <span>更新于 {{.UpdatedLabel}}</span>
           </div>
@@ -107,7 +108,7 @@
             {{else}}
               {{range $i, $f := .Files}}
                 {{if lt $i 5}}
-                <a class="file-chip" href="{{$f.Path}}?bare=1" target="_blank" rel="noopener" title="{{$f.Title}}">
+                <a class="file-chip" href="{{$f.BarePath}}" target="_blank" rel="noopener" title="{{$f.Title}}">
                   <span class="file-dot"></span>{{$f.Title}}
                 </a>
                 {{end}}
@@ -117,7 +118,7 @@
           </div>
           <div class="project-card-foot">
             <a href="/v/{{.Slug}}">打开项目 <span>→</span></a>
-            {{if .Files}}<a class="subtle-link" href="{{(index .Files 0).Path}}?bare=1" target="_blank" rel="noopener">预览最新</a>{{end}}
+            {{if .Files}}<a class="subtle-link" href="{{(index .Files 0).BarePath}}" target="_blank" rel="noopener">预览最新</a>{{end}}
           </div>
         </article>
         {{end}}

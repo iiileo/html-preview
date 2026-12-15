@@ -75,6 +75,13 @@
     if (fileBtn) {
       event.preventDefault();
       deleteFile(fileBtn.getAttribute("data-project"), fileBtn.getAttribute("data-file"));
+      return;
+    }
+
+    var privacyBtn = event.target.closest("[data-toggle-private]");
+    if (privacyBtn) {
+      event.preventDefault();
+      toggleProjectPrivacy(privacyBtn.getAttribute("data-toggle-private"), privacyBtn.getAttribute("data-private") !== "true");
     }
   });
 
@@ -118,6 +125,33 @@
     var url = "/api/projects/" + encodeURIComponent(project) + "/files/" + encodeURIComponent(file);
     deleteRequest(url).then(function (ok) {
       if (ok) window.location.reload();
+    });
+  }
+
+  function toggleProjectPrivacy(slug, makePrivate) {
+    if (!slug) return;
+    var message = makePrivate
+      ? "确定将项目设为私有？私有项目的预览链接必须登录控制台或使用带签名的链接访问。"
+      : "确定将项目设为公开？项目内所有文件将可通过预览链接公开访问。";
+    if (!window.confirm(message)) return;
+    fetch("/api/projects/" + encodeURIComponent(slug), {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ "private": makePrivate })
+    }).then(function (response) {
+      if (response.status === 401 || response.status === 403) {
+        redirectToLogin();
+        return;
+      }
+      if (!response.ok) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          window.alert(data.error || ("操作失败：" + response.status));
+        });
+      }
+      window.location.reload();
+    }).catch(function () {
+      window.alert("网络错误，请稍后重试。");
     });
   }
 
@@ -191,11 +225,12 @@
         var title = link.getAttribute("data-title") || "";
         var path = link.getAttribute("data-path") || "";
         var url = link.getAttribute("data-url") || "";
+        var bareUrl = link.getAttribute("data-bare-url") || (path + "?bare=1");
 
         frame.src = href;
         if (titleEl) titleEl.textContent = title;
         if (pathEl) pathEl.textContent = path;
-        if (openLink) openLink.setAttribute("href", path + "?bare=1");
+        if (openLink) openLink.setAttribute("href", bareUrl);
         if (copyBtn) copyBtn.setAttribute("data-copy-value", url);
         if (deleteBtn) deleteBtn.setAttribute("data-file", link.getAttribute("data-name") || "");
         document.title = title ? title + " · html-preview" : "html-preview";

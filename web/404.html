@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>未找到 · html-preview</title>
+  <meta name="robots" content="noindex">
+  <title>页面未找到 · html-preview</title>
   <link rel="icon" href="/static/favicon.svg?v={{assetVersion}}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css?v={{assetVersion}}">
 </head>
-<body class="page-404">
+<body class="page-404{{if .Preview}} is-preview{{end}}">
+  {{if not .Preview}}
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="/">
@@ -37,11 +39,30 @@
       </div>
     </div>
   </header>
+  {{end}}
   <main class="notfound">
-    <p class="eyebrow">404 NOT FOUND</p>
-    <h1>这里没有文档。</h1>
-    <p>项目或文件不存在，可能已经被删除。回到控制台看看其他项目。</p>
-    <a class="btn btn-primary" href="/">返回控制台</a>
+    <section class="notfound-card">
+      <div class="notfound-art" aria-hidden="true">
+        <span class="notfound-code">404</span>
+        <div class="notfound-doc">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M6 3.5h8l4 4v13H6v-17Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 3.5v4h4M9.5 12.5h5M9.5 16h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="notfound-doc-mark">×</span>
+        </div>
+      </div>
+      <p class="eyebrow">PAGE NOT FOUND</p>
+      <h1>这页文档不在这里。</h1>
+      <p class="notfound-lede">链接可能已经失效、文档被删除，或者它是一份私有文档——需要登录控制台，或使用未过期的签名链接才能查看。</p>
+      <div class="notfound-actions">
+        <a class="btn btn-primary" href="/" target="_top">返回控制台 <span class="btn-arrow">→</span></a>
+        {{if consoleAuth}}{{if not .User}}<a class="btn" href="/login" target="_top">登录控制台</a>{{end}}{{end}}
+        <a class="btn" href="/api" target="_top">查看 API</a>
+      </div>
+      <div class="notfound-hints">
+        <a href="/skill" target="_top">安装 Skill</a>
+        <span>·</span>
+        <a href="/health" target="_top">服务状态</a>
+      </div>
+    </section>
   </main>
 </body>
 </html>

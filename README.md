@@ -8,7 +8,8 @@ AI 生成 HTML 报告、方案、分析、原型后，可以直接发布到这�
 
 - **按项目组织**：一个项目多个 HTML 文件，自动记录标题、大小、更新时间。
 - **账号登录**：控制台使用环境变量配置的账号密码登录；登录后删除等操作不再输入 API Key。
-- **控制台**：`/` 查看所有项目和文档；`/v/{project}` 左侧文件列表 + 右侧实时预览。
+- **公开 / 私有项目**：默认公开分享；创建时可指定 `private`，私有项目的预览链接只能通过控制台登录态或带签名的临时链接访问。
+- **控制台**：`/` 查看所有项目和文档；`/v/{project}` 左侧文件列表 + 右侧实时预览，可切换项目私有/公开。
 - **互相关联**：项目内文件可互相链接；独立预览页右下角自动带项目文件导航（`?bare=1` 可隐藏）。
 - **自动建项目**：上传时项目不存在会自动创建。
 - **Skill 复制**：`/skill` 页面一键复制 `SKILL.md`，或让 AI 直接安装，之后自动发布文档。
@@ -69,12 +70,24 @@ go run .
 | `/login` | 控制台登录 |
 | `/` | 所有项目、文档数量、搜索、文件快捷入口（需登录） |
 | `/v/{project}` | 项目工作区：文件列表 + iframe 预览（需登录） |
-| `/p/{project}/{file}` | HTML 预览，自动注入项目文件导航（公开分享） |
+| `/p/{project}/{file}` | HTML 预览，自动注入项目文件导航（公开项目可分享；私有项目需登录控制台或带签名链接） |
 | `/skill` | Skill 安装说明、复制完整 `SKILL.md` |
 | `/api` | 带示例的 API 文档 |
 | `/api.txt` | 纯文本 API 速查 |
 
 控制台页面需要账号密码登录；登录后删除项目和文件直接使用会话，无需再次输入 API Key。API / AI 调用仍使用 `API_KEY`，列表接口也接受控制台登录态。HTML 内容会以同源方式渲染，请只发布可信内容，或把服务部署在受控环境中。
+
+### 私有项目与签名链接
+
+- 新项目默认公开；创建或上传时传 `private=1`（JSON 用 `"private": true` 或 `"visibility": "private"`）即可创建私有项目，已有项目会在显式传参时切换可见性。
+- 私有项目的 `/p/{project}/{file}` 只接受两种访问方式：
+  1. 控制台登录态（浏览器 Cookie）；
+  2. 带 `exp` 和 `sig` 参数的签名链接，例如 `/p/internal-report/index?exp=1760000000&sig=...`。
+- 未授权、签名错误、签名过期、签名与文件不匹配时均返回 `404`。
+- 只要 URL 显式带有 `exp` 或 `sig` 参数，就会严格校验签名；篡改或过期的签名即使浏览器已登录控制台也会返回 `404`。不带签名参数的裸链接仍可用控制台登录态访问。
+- 签名绑定项目、文件名和过期时间（HMAC-SHA256），默认有效期 7 天，可通过 `SIGNED_URL_TTL` 调整。
+- API 的列表 / 项目详情 / 上传响应中，私有文件的 `url` 会自动是签名链接；控制台项目页的「复制链接」也会复制签名链接，并在 iframe/新窗口预览中使用签名地址。
+- 私有项目预览页自动注入的项目导航链接也会带签名；托管 HTML 中自己写的 `/p/...` 互链若要在未登录状态打开，请使用签名链接或依赖控制台登录。
 
 ## Skill：让 AI 自动发布
 
@@ -117,7 +130,7 @@ API / AI 使用以下任一方式鉴权；控制台登录态也可以直接调�
 - Header：`Authorization: Bearer <key>`
 - Query：`?api_key=<key>`
 
-列表接口 `/api/projects`、`/api/projects/{project}` 同样需要凭据；预览页 `/p/...` 公开，方便分享。
+列表接口 `/api/projects`、`/api/projects/{project}` 同样需要凭据；公开项目的预览页 `/p/...` 公开方便分享，私有项目只接受控制台登录态或签名链接（不接受 API Key 直接访问预览页）。
 
 ### 发布 / 更新 HTML
 
@@ -147,6 +160,7 @@ curl -sS -X POST 'http://localhost:8080/api/projects/market-research/files?name=
   "created": true,
   "project": "market-research",
   "projectName": "2026 竞品分析",
+  "private": false,
   "name": "index",
   "title": "2026 竞品分析",
   "path": "/p/market-research/index",
@@ -154,6 +168,17 @@ curl -sS -X POST 'http://localhost:8080/api/projects/market-research/files?name=
   "consoleUrl": "http://localhost:8080/v/market-research?file=index"
 }
 ```
+
+创建私有项目只需加 `&private=1`（或 `&visibility=private`）：
+
+```bash
+curl -sS -X POST 'http://localhost:8080/api/upload?project=internal-report&name=index&private=1' \
+  -H 'X-API-Key: change-me' \
+  -H 'Content-Type: text/html; charset=utf-8' \
+  --data-binary @index.html
+```
+
+返回的 `url` 已经是带签名的临时链接，可直接交给用户；`consoleUrl` 仍需登录控制台。已有项目上传时不传 `private` 会保持原可见性。
 
 ### 创建 / 重命名项目
 
@@ -163,10 +188,23 @@ curl -sS -X POST 'http://localhost:8080/api/projects/market-research/files?name=
 curl -sS -X POST 'http://localhost:8080/api/projects' \
   -H 'X-API-Key: change-me' \
   -H 'Content-Type: application/json' \
-  -d '{"name":"竞品分析","slug":"market-research"}'
+  -d '{"name":"竞品分析","slug":"market-research","private":true}'
 ```
 
-`slug` 可省略，会自动从 `name` 生成；已存在时复用项目，传入新 `name` 可更新显示名。
+`slug` 可省略，会自动从 `name` 生成；已存在时复用项目，传入新 `name` 可更新显示名。`private` 可省略（新项目默认公开；已存在项目保持原可见性），也支持 `"visibility":"private"` / `"public"`。
+
+### 切换私有 / 公开
+
+`PATCH /api/projects/{project}`
+
+```bash
+curl -sS -X PATCH 'http://localhost:8080/api/projects/market-research' \
+  -H 'X-API-Key: change-me' \
+  -H 'Content-Type: application/json' \
+  -d '{"private":true}'
+```
+
+响应返回更新后的项目 JSON（私有项目的文件 `url` 为签名链接）。
 
 ### 查看
 
@@ -192,7 +230,7 @@ curl -sS -X DELETE http://localhost:8080/api/projects/market-research \
 
 ### 其他
 
-- `GET /p/{project}/{file}`：预览 HTML；`?bare=1` 隐藏导航；`?embed=1` 供控制台 iframe 使用。
+- `GET /p/{project}/{file}`：预览 HTML；`?bare=1` 隐藏导航；`?embed=1` 供控制台 iframe 使用；私有项目需登录控制台或带 `?exp=&sig=` 签名参数。
 - `GET /skill.md` / `GET /api/skill`：下载当前服务对应的 `SKILL.md`。
 - `GET /health`：健康检查。
 
@@ -209,7 +247,7 @@ curl -sS -X DELETE http://localhost:8080/api/projects/market-research \
 ```text
 data/
   market-research/
-    project.json              # 项目名、创建时间
+    project.json              # 项目名、私有标记、创建时间
     files/
       index.html
       summary.html
@@ -225,7 +263,8 @@ data/
 | `API_KEY` | API / AI 调用密钥（必填） | — |
 | `CONSOLE_USERNAME` | 控制台登录账号（必填） | — |
 | `CONSOLE_PASSWORD` | 控制台登录密码（必填） | — |
-| `SESSION_SECRET` | 会话 Cookie 签名密钥，建议 32 字节以上随机值 | 空（从账号密码 + `API_KEY` 派生） |
+| `SESSION_SECRET` | 会话 Cookie 与签名链接的签名密钥，建议 32 字节以上随机值 | 空（从账号密码 + `API_KEY` 派生） |
+| `SIGNED_URL_TTL` | 私有项目签名预览链接有效期（Go duration 或秒数） | `168h`（7 天） |
 | `PORT` | 监听端口 | `8080` |
 | `STORAGE_DIR` | 数据目录 | `./data` |
 | `BASE_URL` | 对外访问地址，用于 API 返回绝对链接和 Skill 安装命令 | 空（按请求推断） |
@@ -240,4 +279,4 @@ Content-Type: text/html
 <!DOCTYPE html><html><head><title>文档标题</title></head>...</html>
 ```
 
-返回 JSON 中的 `url` 是预览链接，`consoleUrl` 是项目控制台链接。页面中可以用 `/p/<project>/<file>` 互相链接。
+返回 JSON 中的 `url` 是预览链接（私有项目为签名链接），`consoleUrl` 是项目控制台链接。页面中可以用 `/p/<project>/<file>` 互相链接。

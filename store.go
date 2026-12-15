@@ -37,6 +37,7 @@ var (
 type Project struct {
 	Slug      string    `json:"slug"`
 	Name      string    `json:"name"`
+	Private   bool      `json:"private"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	FileCount int       `json:"fileCount"`
@@ -56,6 +57,7 @@ type File struct {
 type projectMeta struct {
 	Slug      string    `json:"slug"`
 	Name      string    `json:"name"`
+	Private   bool      `json:"private,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -172,6 +174,7 @@ func (s *Store) getProjectLocked(slug string) (*Project, error) {
 			if meta.Name != "" {
 				p.Name = meta.Name
 			}
+			p.Private = meta.Private
 			if !meta.CreatedAt.IsZero() {
 				p.CreatedAt = meta.CreatedAt
 			}
@@ -227,14 +230,25 @@ func (s *Store) getProjectLocked(slug string) (*Project, error) {
 }
 
 // CreateProject creates a project, or updates its display name when it already exists.
+// Existing projects keep their privacy setting.
 func (s *Store) CreateProject(slug, name string) (*Project, bool, error) {
+	return s.createProject(slug, name, nil)
+}
+
+// CreateProjectWithPrivacy creates a project with an explicit privacy setting, or
+// updates the display name and privacy when it already exists.
+func (s *Store) CreateProjectWithPrivacy(slug, name string, private bool) (*Project, bool, error) {
+	return s.createProject(slug, name, &private)
+}
+
+func (s *Store) createProject(slug, name string, private *bool) (*Project, bool, error) {
 	if !isValidSlug(slug) {
 		return nil, false, ErrInvalidSlug
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	created, err := s.ensureProjectLocked(slug, name)
+	created, err := s.ensureProjectLocked(slug, name, private)
 	if err != nil {
 		return nil, false, err
 	}
@@ -245,7 +259,45 @@ func (s *Store) CreateProject(slug, name string) (*Project, bool, error) {
 	return p, created, nil
 }
 
-func (s *Store) ensureProjectLocked(slug, name string) (bool, error) {
+// SetProjectPrivate switches a project between public and private.
+func (s *Store) SetProjectPrivate(slug string, private bool) (*Project, error) {
+	if !isValidSlug(slug) {
+		return nil, ErrNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	dir := s.projectDir(slug)
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		return nil, ErrNotFound
+	}
+
+	metaPath := filepath.Join(dir, "project.json")
+	var meta projectMeta
+	if data, err := os.ReadFile(metaPath); err == nil {
+		_ = json.Unmarshal(data, &meta)
+	}
+	if meta.Slug == "" {
+		meta.Slug = slug
+	}
+	if meta.Name == "" {
+		meta.Name = slug
+	}
+	if meta.CreatedAt.IsZero() {
+		meta.CreatedAt = info.ModTime()
+	}
+	meta.Private = private
+	if err := writeJSONAtomic(metaPath, meta); err != nil {
+		return nil, err
+	}
+	return s.getProjectLocked(slug)
+}
+
+func (s *Store) ensureProjectLocked(slug, name string, private *bool) (bool, error) {
 	dir := s.projectDir(slug)
 	metaPath := filepath.Join(dir, "project.json")
 
@@ -253,22 +305,39 @@ func (s *Store) ensureProjectLocked(slug, name string) (bool, error) {
 		if err := os.MkdirAll(s.filesDir(slug), 0o755); err != nil {
 			return false, err
 		}
-		if name != "" {
-			var meta projectMeta
-			if data, err := os.ReadFile(metaPath); err == nil {
-				_ = json.Unmarshal(data, &meta)
+		var meta projectMeta
+		hasMeta := false
+		if data, err := os.ReadFile(metaPath); err == nil {
+			if json.Unmarshal(data, &meta) == nil {
+				hasMeta = true
 			}
+		}
+		if !hasMeta {
+			meta = projectMeta{Slug: slug, CreatedAt: info.ModTime()}
+		}
+		changed := !hasMeta
+		if meta.Slug == "" {
+			meta.Slug = slug
+			changed = true
+		}
+		if meta.CreatedAt.IsZero() {
+			meta.CreatedAt = info.ModTime()
+			changed = true
+		}
+		if name != "" && meta.Name != name {
+			meta.Name = name
+			changed = true
+		}
+		if private != nil && meta.Private != *private {
+			meta.Private = *private
+			changed = true
+		}
+		if changed {
 			if meta.Name == "" {
-				meta = projectMeta{Slug: slug, Name: name, CreatedAt: time.Now().UTC()}
+				meta.Name = slug
 			}
-			if meta.Name != name {
-				meta.Name = name
-				if meta.CreatedAt.IsZero() {
-					meta.CreatedAt = time.Now().UTC()
-				}
-				if err := writeJSONAtomic(metaPath, meta); err != nil {
-					return false, err
-				}
+			if err := writeJSONAtomic(metaPath, meta); err != nil {
+				return false, err
 			}
 		}
 		return false, nil
@@ -281,6 +350,9 @@ func (s *Store) ensureProjectLocked(slug, name string) (bool, error) {
 		name = slug
 	}
 	meta := projectMeta{Slug: slug, Name: name, CreatedAt: time.Now().UTC()}
+	if private != nil {
+		meta.Private = *private
+	}
 	if err := writeJSONAtomic(metaPath, meta); err != nil {
 		return false, err
 	}
@@ -288,7 +360,19 @@ func (s *Store) ensureProjectLocked(slug, name string) (bool, error) {
 }
 
 // SaveFile writes (or overwrites) an HTML document in a project.
+// Existing projects keep their privacy setting.
 func (s *Store) SaveFile(projectSlug, rawName, title string, content []byte) (*Project, *File, bool, error) {
+	return s.saveFile(projectSlug, rawName, title, content, nil)
+}
+
+// SaveFileWithPrivacy is SaveFile with an explicit project privacy setting.
+// When the project already exists, its privacy is updated; when it is created
+// by this upload, it is created with the given privacy.
+func (s *Store) SaveFileWithPrivacy(projectSlug, rawName, title string, content []byte, private bool) (*Project, *File, bool, error) {
+	return s.saveFile(projectSlug, rawName, title, content, &private)
+}
+
+func (s *Store) saveFile(projectSlug, rawName, title string, content []byte, private *bool) (*Project, *File, bool, error) {
 	slug := strings.ToLower(strings.TrimSpace(projectSlug))
 	if !isValidSlug(slug) {
 		return nil, nil, false, ErrInvalidSlug
@@ -315,7 +399,7 @@ func (s *Store) SaveFile(projectSlug, rawName, title string, content []byte) (*P
 	if _, err := os.Stat(s.projectDir(slug)); os.IsNotExist(err) && title != name {
 		projectName = title
 	}
-	if _, err := s.ensureProjectLocked(slug, projectName); err != nil {
+	if _, err := s.ensureProjectLocked(slug, projectName, private); err != nil {
 		return nil, nil, false, err
 	}
 
@@ -439,7 +523,7 @@ func (s *Store) MigrateLegacy() ([]string, error) {
 		name := normalizeFileName(base)
 
 		s.mu.Lock()
-		if _, err := s.ensureProjectLocked("legacy", "Legacy"); err != nil {
+		if _, err := s.ensureProjectLocked("legacy", "Legacy", nil); err != nil {
 			s.mu.Unlock()
 			return migrated, err
 		}

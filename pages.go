@@ -6,6 +6,7 @@ import (
 	stdhtml "html"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -16,6 +17,8 @@ type fileView struct {
 	Title        string
 	Path         string
 	URL          string
+	BarePath     string
+	EmbedPath    string
 	SizeLabel    string
 	UpdatedLabel string
 }
@@ -25,6 +28,7 @@ type projectView struct {
 	Name         string
 	Initial      string
 	Tone         int
+	Private      bool
 	FileCount    int
 	More         int
 	Files        []fileView
@@ -55,9 +59,10 @@ type skillPageData struct {
 }
 
 type apiPageData struct {
-	BaseURL string
-	User    string
-	Version string
+	BaseURL      string
+	User         string
+	Version      string
+	SignedURLTTL string
 }
 
 type loginPageData struct {
@@ -69,6 +74,7 @@ type loginPageData struct {
 type notFoundPageData struct {
 	BaseURL string
 	User    string
+	Preview bool
 }
 
 func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -89,8 +95,8 @@ func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	data := indexPageData{BaseURL: base, User: s.currentUser(r)}
 	var newest time.Time
 	for _, p := range projects {
-		fillProjectURLs(p, base)
-		pv := buildProjectView(p, base)
+		s.fillProjectURLs(p, base)
+		pv := s.buildProjectView(p, base)
 		data.Projects = append(data.Projects, pv)
 		data.FileCount += p.FileCount
 		if p.UpdatedAt.After(newest) {
@@ -114,8 +120,8 @@ func (s *server) handleProjectPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	base := s.publicURL(r)
-	fillProjectURLs(p, base)
-	pv := buildProjectView(p, base)
+	s.fillProjectURLs(p, base)
+	pv := s.buildProjectView(p, base)
 
 	var selected *fileView
 	if requested := strings.TrimSpace(r.URL.Query().Get("file")); requested != "" {
@@ -140,8 +146,8 @@ func (s *server) handleProjectPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prompt := fmt.Sprintf(
-		"帮我把这份文档发布到 html-preview 控制台：\n服务地址：%s\n项目：%s（%s）\n\n请生成自包含的 HTML 并上传到该项目，最后返回项目控制台链接和文件预览链接。\nAPI Key 从环境变量 HTML_PREVIEW_API_KEY 或当前项目 .env 的 API_KEY 读取。",
-		base, p.Slug, p.Name,
+		"帮我把这份文档发布到 html-preview 控制台：\n服务地址：%s\n项目：%s（%s%s）\n\n请生成自包含的 HTML 并上传到该项目，最后返回项目控制台链接和文件预览链接。\nAPI Key 从环境变量 HTML_PREVIEW_API_KEY 或当前项目 .env 的 API_KEY 读取。",
+		base, p.Slug, p.Name, privacyPromptSuffix(p.Private),
 	)
 
 	data := projectPageData{
@@ -163,17 +169,54 @@ func (s *server) handleSkillPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleAPIPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "api.html", apiPageData{
-		BaseURL: s.publicURL(r),
-		User:    s.currentUser(r),
-		Version: version,
+		BaseURL:      s.publicURL(r),
+		User:         s.currentUser(r),
+		Version:      version,
+		SignedURLTTL: s.signedURLTTL().String(),
 	})
 }
 
+func privacyPromptSuffix(private bool) string {
+	if private {
+		return "，私有项目"
+	}
+	return ""
+}
+
 func (s *server) renderNotFound(w http.ResponseWriter, r *http.Request) {
-	s.renderWithStatus(w, r, "404.html", notFoundPageData{
+	s.renderNotFoundPage(w, r, false)
+}
+
+// renderPreviewNotFound is used for missing or unauthorized preview URLs. It
+// keeps the same generic 404 page and can be embedded in the console iframe.
+func (s *server) renderPreviewNotFound(w http.ResponseWriter, r *http.Request) {
+	s.renderNotFoundPage(w, r, true)
+}
+
+func (s *server) renderNotFoundPage(w http.ResponseWriter, r *http.Request, preview bool) {
+	var buf bytes.Buffer
+	data := notFoundPageData{
 		BaseURL: s.publicURL(r),
 		User:    s.currentUser(r),
-	}, http.StatusNotFound)
+		Preview: preview,
+	}
+	if err := s.templates.ExecuteTemplate(&buf, "404.html", data); err != nil {
+		log.Printf("render 404.html: %v", err)
+		http.Error(w, "template error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if preview {
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+	} else {
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "same-origin")
+	}
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = buf.WriteTo(w)
 }
 
 func (s *server) render(w http.ResponseWriter, r *http.Request, name string, data any) {
@@ -196,12 +239,13 @@ func (s *server) renderWithStatus(w http.ResponseWriter, r *http.Request, name s
 	_, _ = buf.WriteTo(w)
 }
 
-func buildProjectView(p *Project, base string) projectView {
+func (s *server) buildProjectView(p *Project, base string) projectView {
 	pv := projectView{
 		Slug:         p.Slug,
 		Name:         p.Name,
 		Initial:      initialOf(p.Name),
 		Tone:         toneOf(p.Slug),
+		Private:      p.Private,
 		FileCount:    p.FileCount,
 		UpdatedLabel: timeAgo(p.UpdatedAt),
 		URL:          base + "/v/" + p.Slug,
@@ -210,12 +254,21 @@ func buildProjectView(p *Project, base string) projectView {
 	if p.FileCount > 5 {
 		pv.More = p.FileCount - 5
 	}
+	exp := time.Now().Add(s.signedURLTTL()).Unix()
 	for _, f := range p.Files {
+		barePath := f.Path + "?bare=1"
+		embedPath := f.Path + "?embed=1"
+		if p.Private {
+			barePath = s.signedPreviewPathAt(p.Slug, f.Name, exp, url.Values{"bare": {"1"}})
+			embedPath = s.signedPreviewPathAt(p.Slug, f.Name, exp, url.Values{"embed": {"1"}})
+		}
 		pv.Files = append(pv.Files, fileView{
 			Name:         f.Name,
 			Title:        f.Title,
 			Path:         f.Path,
 			URL:          f.URL,
+			BarePath:     barePath,
+			EmbedPath:    embedPath,
 			SizeLabel:    humanSize(f.Size),
 			UpdatedLabel: timeAgo(f.UpdatedAt),
 		})

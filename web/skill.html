@@ -152,11 +152,11 @@ API Key 从环境变量 HTML_PREVIEW_API_KEY 或当前项目 .env 的 API_KEY �
       </div>
       <div class="api-table">
         <div class="api-row api-head"><span>方法</span><span>路径</span><span>说明</span></div>
-        <div class="api-row"><code>POST</code><code>/api/upload?project={项目}&amp;name={文件}</code><span>上传 / 覆盖 HTML，项目不存在时自动创建</span></div>
+        <div class="api-row"><code>POST</code><code>/api/upload?project={项目}&amp;name={文件}</code><span>上传 / 覆盖 HTML，项目不存在时自动创建；追加 <code>&amp;private=1</code> 创建私有项目</span></div>
         <div class="api-row"><code>POST</code><code>/api/projects/{项目}/files?name={文件}</code><span>同上，项目写在路径里</span></div>
-        <div class="api-row"><code>POST</code><code>/api/projects</code><span>创建项目，JSON：<code>{"name":"..."}</code></span></div>
-        <div class="api-row"><code>GET</code><code>/api/projects</code><span>列出所有项目与文件</span></div>
-        <div class="api-row"><code>GET</code><code>/p/{项目}/{文件}</code><span>预览 HTML，<code>?bare=1</code> 隐藏文件导航</span></div>
+        <div class="api-row"><code>POST</code><code>/api/projects</code><span>创建项目，JSON：<code>{"name":"...","private":true}</code></span></div>
+        <div class="api-row"><code>GET</code><code>/api/projects</code><span>列出所有项目与文件；私有文件返回签名链接</span></div>
+        <div class="api-row"><code>GET</code><code>/p/{项目}/{文件}</code><span>预览 HTML，<code>?bare=1</code> 隐藏文件导航；私有项目需登录或签名链接</span></div>
       </div>
     </section>
 

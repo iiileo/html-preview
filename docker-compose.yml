@@ -8,6 +8,7 @@ services:
       CONSOLE_USERNAME: ${CONSOLE_USERNAME:-}
       CONSOLE_PASSWORD: ${CONSOLE_PASSWORD:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
+      SIGNED_URL_TTL: ${SIGNED_URL_TTL:-168h}
       BASE_URL: ${BASE_URL:-http://localhost:8080}
       PORT: "8080"
       STORAGE_DIR: /app/data
